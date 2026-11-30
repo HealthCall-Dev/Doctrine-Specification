@@ -26,11 +26,14 @@ final class ValueConverter
      */
     public static function convertToDatabaseValue($value, QueryBuilder $qb)
     {
-        if ($type = DBALTypesResolver::tryGetTypeForValue($value)) {
-            return $type->convertToDatabaseValue(
-                $value,
-                $qb->getEntityManager()->getConnection()->getDatabasePlatform()
-            );
+        if (!is_object($value)) {
+            return $value;
+        }
+
+        $connection = $qb->getEntityManager()->getConnection();
+        $typeProvider = $connection->getConfiguration()->getTypeProvider();
+        if ($type = DBALTypesResolver::tryGetTypeForValue($value, $typeProvider)) {
+            return $type->convertToDatabaseValue($value, $connection->getDatabasePlatform());
         }
 
         return $value;
