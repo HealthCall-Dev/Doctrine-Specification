@@ -15,6 +15,7 @@ declare(strict_types=1);
 namespace Happyr\DoctrineSpecification;
 
 use Doctrine\DBAL\Types\Type;
+use Doctrine\DBAL\Types\TypeProvider;
 
 final class DBALTypesResolver
 {
@@ -34,26 +35,28 @@ final class DBALTypesResolver
      *
      * @return Type|null
      */
-    public static function tryGetTypeForValue($value): ?Type
+    public static function tryGetTypeForValue($value, ?TypeProvider $typeProvider = null): ?Type
     {
         if (!is_object($value)) {
             return null;
         }
+
+        $typeProvider ??= Type::getTypeRegistry();
 
         // maybe it's a ValueObject
 
         // try get type name from types map
         $className = get_class($value);
         if (isset(self::$typesMap[$className])) {
-            return Type::getType(self::$typesMap[$className]);
+            return $typeProvider->get(self::$typesMap[$className]);
         }
 
         // use class name as type name
         $classNameParts = explode('\\', str_replace('_', '\\', $className));
         $typeName = array_pop($classNameParts);
 
-        if (Type::hasType($typeName)) {
-            return Type::getType($typeName);
+        if ($typeProvider->has($typeName)) {
+            return $typeProvider->get($typeName);
         }
 
         return null;

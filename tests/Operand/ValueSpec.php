@@ -15,10 +15,17 @@ declare(strict_types=1);
 namespace tests\Happyr\DoctrineSpecification\Operand;
 
 use Doctrine\Common\Collections\ArrayCollection;
+use Doctrine\DBAL\Configuration;
+use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\Platforms\AbstractPlatform;
+use Doctrine\DBAL\Types\Type;
+use Doctrine\DBAL\Types\TypeRegistry;
+use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\QueryBuilder;
 use Happyr\DoctrineSpecification\Operand\Operand;
 use Happyr\DoctrineSpecification\Operand\Value;
 use PhpSpec\ObjectBehavior;
+use tests\Happyr\DoctrineSpecification\Player;
 
 /**
  * @mixin Value
@@ -78,6 +85,42 @@ final class ValueSpec extends ObjectBehavior
         $parameters->count()->willReturn(10);
 
         $qb->setParameter('comparison_10', $this->value, $valueType)->willReturn($qb)->shouldBeCalled();
+
+        $this->transform($qb, 'a')->shouldReturn(':comparison_10');
+    }
+
+    public function it_converts_an_object_with_the_type_of_the_connection(
+        QueryBuilder $qb,
+        ArrayCollection $parameters,
+        EntityManagerInterface $em,
+        Connection $connection,
+        AbstractPlatform $platform,
+    ): void {
+        $player = new Player('Moe', 'M', 1230);
+        $this->beConstructedWith($player);
+
+        $configuration = new Configuration();
+        $configuration->setTypeProvider(new TypeRegistry([
+            'Player' => new class extends Type {
+                public function getSQLDeclaration(array $column, AbstractPlatform $platform): string
+                {
+                    return 'VARCHAR(255)';
+                }
+
+                public function convertToDatabaseValue(mixed $value, AbstractPlatform $platform): mixed
+                {
+                    return $value->pseudo;
+                }
+            },
+        ]));
+        $qb->getEntityManager()->willReturn($em);
+        $em->getConnection()->willReturn($connection);
+        $connection->getConfiguration()->willReturn($configuration);
+        $connection->getDatabasePlatform()->willReturn($platform);
+        $qb->getParameters()->willReturn($parameters);
+        $parameters->count()->willReturn(10);
+
+        $qb->setParameter('comparison_10', 'Moe', null)->willReturn($qb)->shouldBeCalled();
 
         $this->transform($qb, 'a')->shouldReturn(':comparison_10');
     }
